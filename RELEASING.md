@@ -62,10 +62,13 @@ Project ID: `kA3JYFQu`
 Use `MODRINTH.md` as the project body and `modrinth-icon.png` as the icon. The
 release workflow uploads both jars automatically. Each version's changelog comes
 from `modrinth-changelogs/<version>.md`; `scripts/publish-modrinth.sh` refuses to
-upload if the file is missing or lacks a **How it optimizes** section. To update
-the live project summary and body, run the **Update Modrinth metadata** workflow
-from the Actions tab; it uses `scripts/update-modrinth-metadata.sh` and the same
-`MODRINTH_TOKEN` secret.
+upload if the file is missing or lacks a **How it optimizes** section. To correct
+a version that is already queued, run the **Fix Modrinth changelog** workflow
+with that version; it PATCHes both loader versions from the same file and skips
+cleanly while the project is not publicly listable. To update the live project
+summary and body, run the **Update Modrinth metadata** workflow from the Actions
+tab; it uses `scripts/update-modrinth-metadata.sh` and the same `MODRINTH_TOKEN`
+secret.
 
 To publish an existing GitHub release without rebuilding, run the **Publish to
 Modrinth** workflow from the Actions tab and enter the version (for example
