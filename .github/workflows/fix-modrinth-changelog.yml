@@ -1,0 +1,73 @@
+name: Fix Modrinth changelog
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to update (for example 1.6.0)"
+        required: true
+        default: "1.6.0"
+
+permissions:
+  contents: read
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Update queued version changelog
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MODRINTH_TOKEN:-}" ]; then
+            echo "MODRINTH_TOKEN is not configured." >&2
+            exit 1
+          fi
+          CHANGELOG_FILE="modrinth-changelogs/${VERSION}.md"
+          if [ ! -f "${CHANGELOG_FILE}" ]; then
+            echo "Missing ${CHANGELOG_FILE}" >&2
+            exit 1
+          fi
+          status=$(curl --silent --show-error --output versions.json \
+            --write-out '%{http_code}' \
+            "https://api.modrinth.com/v2/project/kA3JYFQu/version" \
+            -H "Authorization: Bearer ${MODRINTH_TOKEN}" \
+            -H "User-Agent: FPSMaxx-changelog-fix")
+          echo "Version list HTTP ${status}"
+          if [ "${status}" = "404" ]; then
+            echo "Project is not public yet; queued versions cannot be listed. Skipping."
+            exit 0
+          fi
+          if [ "${status}" != "200" ]; then
+            cat versions.json >&2
+            exit 1
+          fi
+          jq -r '.[] | [.id, .version_number] | @tsv' versions.json
+          for loader in fabric neoforge; do
+            version_number="${VERSION}-${loader}"
+            version_id=$(jq -r --arg v "${version_number}" \
+              '.[] | select(.version_number == $v) | .id' versions.json)
+            if [ -z "${version_id}" ] || [ "${version_id}" = "null" ]; then
+              echo "No queued version ${version_number}; skipping."
+              continue
+            fi
+            jq -n --rawfile changelog "${CHANGELOG_FILE}" \
+              '{changelog: $changelog}' > payload.json
+            code=$(curl --silent --show-error --output response.json \
+              --write-out '%{http_code}' -X PATCH \
+              "https://api.modrinth.com/v2/version/${version_id}" \
+              -H "Authorization: Bearer ${MODRINTH_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -H "User-Agent: FPSMaxx-changelog-fix" \
+              --data-binary @payload.json)
+            echo "PATCH ${version_number} (${version_id}) HTTP ${code}"
+            if [ "${code}" != "200" ] && [ "${code}" != "204" ]; then
+              cat response.json >&2
+              exit 1
+            fi
+          done
