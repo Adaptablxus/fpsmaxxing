@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Shared status and chat formatting so the Fabric and NeoForge command trees
@@ -44,9 +45,13 @@ public final class FPSMaxxStatus {
 			+ (config.forceSimulationDistance
 				? " chunks (request " + config.simulationDistance + ")"
 				: " chunks (manual)")
-			+ " | entity cull " + FPSMaxxGovernor.effectiveEntityCullDistance()
+			+ " | entity cull " + String.format(
+				Locale.ROOT,
+				"%.1f",
+				FPSMaxxGovernor.effectiveEntityCullPixels()
+			) + " px"
 			+ (config.adaptiveCulling && FPSMaxxGovernor.cullScale() < 1.0F
-				? "/" + config.entityCullDistance
+				? "/" + String.format(Locale.ROOT, "%.1f", config.entityCullScreenPixels) + " px"
 				: "")
 			+ " | block entity cull " + FPSMaxxGovernor.effectiveBlockEntityCullDistance()
 			+ (config.adaptiveCulling && FPSMaxxGovernor.cullScale() < 1.0F
@@ -60,7 +65,9 @@ public final class FPSMaxxStatus {
 						: ""))
 			+ " | section budget " + config.sectionUpdateBudget
 			+ (config.sectionUpdateBudget > 0
-				? " (now " + FPSMaxxGovernor.sectionUpdateBudget() + ")"
+				? FPSMaxxCompat.SODIUM
+					? " (vanilla list only; Sodium self-schedules)"
+					: " (now " + FPSMaxxGovernor.sectionUpdateBudget() + ")"
 				: " (vanilla)")
 			+ " | resolution " + (config.dynamicResolution
 				? Math.round(FPSMaxxDynamicResolution.scale() * 100.0F) + "%"

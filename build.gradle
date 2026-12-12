@@ -11,6 +11,15 @@ repositories {
 	}
 }
 
+loom {
+	runs {
+		client {
+			// The benchmark needs more than the default 2 GB for 24 chunks.
+			vmArg "-Xmx3G"
+		}
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"

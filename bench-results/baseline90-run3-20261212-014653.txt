@@ -1,0 +1,20 @@
+FPSMaxx benchmark report
+Generated: 2026-12-12T01:46:53.070937900
+Loader: fabric dev | Minecraft 26.3
+Hardware: GPU Intel(R) UHD Graphics 730 (integrated, OpenGL) | tier potato | 8 threads | 7 GB RAM
+Measured: 4425 frames over 60 s (+3 s warm-up)
+Average FPS: 73.7
+1% low FPS: 46.9 (p99 frame 21.3 ms)
+Worst frame: 34.0 ms
+Worst 1-second window: 70 FPS
+Frames over 33.3 ms: 0.0%
+Frames over 50 ms: 0.0%
+Visible radius: 24-24 chunks (avg 24.0)
+Simulation distance: 8-8 chunks (avg 8.0)
+Dynamic resolution: 100.0-100.0% (avg 100.0%)
+Effective entity cull: 2.5-2.5 px (avg 2.5 px)
+Target: 90 FPS | mode visible | adaptive simulation off | render request 24 | simulation request 8
+Governor: adaptive OFF | dynamic resolution OFF (100%) | adaptive culling OFF
+Culling: entity 2.5 px (hysteresis 20%) | block entities 64 blocks | particles 32 blocks (cap 2000)
+Section update budget: 0 sections/frame | simulation forced OFF
+Mixin mode: measurement-only (optimization hooks disabled)

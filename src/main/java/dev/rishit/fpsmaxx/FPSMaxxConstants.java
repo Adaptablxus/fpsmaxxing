@@ -25,7 +25,7 @@ public final class FPSMaxxConstants {
 	public static final int LOW_END_INITIAL_VISIBLE_DISTANCE = 8;
 	public static final int LOW_END_MIN_VISIBLE_DISTANCE = 4;
 	public static final int LOW_END_SIMULATION_DISTANCE = 8;
-	public static final int LOW_END_ENTITY_CULL_DISTANCE = 48;
+	public static final double LOW_END_ENTITY_CULL_PIXELS = 3.5D;
 	public static final int LOW_END_BLOCK_ENTITY_CULL_DISTANCE = 32;
 	public static final int LOW_END_PARTICLE_CULL_DISTANCE = 24;
 	public static final int LOW_END_MAX_PARTICLES = 1200;
@@ -37,7 +37,7 @@ public final class FPSMaxxConstants {
 	public static final int POTATO_INITIAL_VISIBLE_DISTANCE = 4;
 	public static final int POTATO_MIN_VISIBLE_DISTANCE = 2;
 	public static final int POTATO_SIMULATION_DISTANCE = 5;
-	public static final int POTATO_ENTITY_CULL_DISTANCE = 24;
+	public static final double POTATO_ENTITY_CULL_PIXELS = 5.0D;
 	public static final int POTATO_BLOCK_ENTITY_CULL_DISTANCE = 16;
 	public static final int POTATO_PARTICLE_CULL_DISTANCE = 8;
 	public static final int POTATO_MAX_PARTICLES = 400;
@@ -53,7 +53,7 @@ public final class FPSMaxxConstants {
 	public static final int FRESH_SMOOTH_INITIAL_VISIBLE_DISTANCE = 16;
 	public static final int FRESH_SMOOTH_MIN_VISIBLE_DISTANCE = 6;
 	public static final int FRESH_SMOOTH_SIMULATION_DISTANCE = 8;
-	public static final int FRESH_SMOOTH_ENTITY_CULL_DISTANCE = 96;
+	public static final double FRESH_SMOOTH_ENTITY_CULL_PIXELS = 2.5D;
 	public static final int FRESH_SMOOTH_BLOCK_ENTITY_CULL_DISTANCE = 96;
 	public static final int FRESH_SMOOTH_PARTICLE_CULL_DISTANCE = 64;
 	public static final int FRESH_SMOOTH_MAX_PARTICLES = 4000;
@@ -64,7 +64,7 @@ public final class FPSMaxxConstants {
 	public static final int BALANCED_TARGET_FPS = 65;
 	public static final int BALANCED_INITIAL_VISIBLE_DISTANCE = 32;
 	public static final int BALANCED_MIN_VISIBLE_DISTANCE = 8;
-	public static final int BALANCED_ENTITY_CULL_DISTANCE = 96;
+	public static final double BALANCED_ENTITY_CULL_PIXELS = 2.5D;
 	public static final int BALANCED_BLOCK_ENTITY_CULL_DISTANCE = 96;
 	public static final int BALANCED_PARTICLE_CULL_DISTANCE = 64;
 	public static final int BALANCED_MAX_PARTICLES = 4000;

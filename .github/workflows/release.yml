@@ -52,74 +52,78 @@ jobs:
 
           - **Fabric 26.3:** \`FPSMaxx-${VERSION}-fabric-mc26.3.jar\`
           - **NeoForge 26.3:** \`FPSMaxx-${VERSION}-neoforge-mc26.3.jar\`
-          - **Fabric 26.2:** use the previous \`1.4.1\` release.
+          - **Fabric 26.2:** use the previous \`1.4.2\` release.
 
           Fabric users also need **Fabric API 0.165.0+26.3** (or newer for 26.3).
           NeoForge users need **NeoForge 26.3.0.97+**. Java 25 is required.
 
           ### How it optimizes
 
-          - **Hidden FpsMaxx preset** - drag the Graphics Preset slider all the way
-            left. The FpsMaxx position applies the adaptive governor, all cull
-            distances, the particle budget and the chunk-update budget together
-            with the low-end graphics reductions.
-          - **Low-end preset** - \`/fpsmaxx lowend\` applies Fast graphics, clouds
-            off, cloud distance 2, minimal particles, render 16, simulation 8 and
-            a 60 FPS target.
-          - **Potato preset** - \`/fpsmaxx potato\` goes to render 8, simulation 5,
-            tiny cull distances and a 24-section update budget.
+          - **Projected-screen entity culling** - entities smaller than 2.5 px
+            (3.5 low-end, 5.0 potato) are skipped before extraction. The size is
+            computed from bounding radius, distance, FOV and window height, not
+            a fixed block radius. A 20% hysteresis band and gameplay exemptions
+            (leashed, ridden, vehicle, glowing, passengers) prevent flicker and
+            surprises.
+          - **`/fpsmaxx entitypixels` and `/fpsmaxx entityhysteresis`** - tune
+            the threshold and hysteresis. Old `entityCullDistance` configs are
+            migrated automatically.
+          - **Bounded top-k section budget** - an allocation-free max-heap keeps
+            the nearest dirty sections and re-queues the rest, instead of sorting
+            the whole dirty list every frame. Vanilla renderer only; Sodium uses
+            its own build scheduler.
+          - **Startup mixin audit** - all 26 hooks are logged as
+            required/optional and applied/missing. The same log reports
+            measurement-only mode.
+          - **Measurement-only mode** - `-Dfpsmaxx.measurementOnly=true`
+            disables every optimization hook except the frame sampler for an
+            honest same-jar A/B baseline.
+          - **1%-low governor** - shrinking reacts to the rolling 1% low, and
+            growth requires a healthy 1% low plus average FPS headroom with a
+            5 s settle. This fixes the old collapse to 4-6 chunks while the
+            average was above target.
           - **Adaptive chunk-section culling** - chunks stay loaded, but only the
             affordable visible radius is submitted to the renderer.
-          - **Adaptive entity and block-entity culling** - below-target FPS
-            shrinks entity and block-entity cull distances by up to 50% and
-            restores them when the frame rate recovers.
-          - **Performance preset** - \`/fpsmaxx performance\` disables the Fresh &
-            Smooth visual-safe mode and applies the potato profile, adaptive
-            culling and the 24-section budget in one command.
+          - **Adaptive culling** - below-target FPS raises the entity pixel
+            threshold and shrinks block-entity distance by up to 50%, then
+            restores them.
           - **Dynamic render resolution** - below-target FPS renders the 3D world
-            at 50-100% of the window resolution and upscales it before the HUD is
-            drawn, so text and menus stay native. The governor steps down while
-            frames are short and back up when there is headroom. It disables
-            itself with Iris shader packs, VulkanMod and Nvidium.
-          - **Resolution controls** - \`/fpsmaxx dynamicresolution <true/false>\`
-            toggles the governor; \`/fpsmaxx resolution <50-100>\` sets the floor.
-          - **Governor timer fix** - the one-second evaluation gate could reset
-            itself every tick, which left the distance, culling and resolution
-            governors idle. Adaptive behavior now runs once per second.
-          - **Integrated-GPU first run** - integrated graphics with 8 GB or less
-            of RAM or a 4 GB-or-smaller heap now get the potato profile.
-          - **Potato persistence** - potato and \`/fpsmaxx performance\` survive a
-            restart instead of falling back to low-end.
-          - **Adaptive simulation distance** - in singleplayer, the low-end and
-            potato profiles lower simulation distance after a sustained FPS
-            deficit and raise it back when there is headroom. Balanced mode
-            keeps it fixed.
-          - **Benchmark mode** - \`/fpsmaxx benchmark [seconds]\` measures real
-            frame intervals and reports average FPS, 1% low, worst frame, worst
-            1-second window, frames over 33/50 ms and the radius ranges. The
-            full report is written to \`config/fpsmaxx-benchmark-*.txt\`.
-          - **GPU-aware first run** - fresh installs read the renderer, CPU and
-            RAM after the window opens and apply a low-end or potato mod-side
-            profile. Existing configs are never changed.
-          - **Richer status** - \`/fpsmaxx status\` shows the GPU, hardware tier,
-            rolling average/1% low/worst frame time and benchmark progress.
-          - **Chunk-update budgeting** - caps mesh rebuilds per frame and re-queues
-            the rest, smoothing stutter.
+            at 50-100% of the window resolution and upscales before the HUD, so
+            text and menus stay native. Automatically disabled with Iris shaders,
+            VulkanMod and Nvidium.
           - **Particle culling and budgeting** - rejects and removes distant
             particles, and shrinks the live cap when FPS falls.
-          - **Sodium integration** - caps Sodium's terrain search distance and fog
-            to the same radius without unloading chunks, and adds a searchable
-            FPSMaxx page with an **Open FPSMaxx preset screen** button to Sodium's
-            Video Settings.
-          - **Fresh & Smooth aware** - auto-detects the pack and keeps its shaders,
-            particles and animations with a visual-safe profile.
-          - **Particle optimizer aware** - defers particle culling to AsyncParticles
-            or Particle Core when installed.
-          - **Entity and block-entity culling** - skips distant entities before
-            extraction and submission.
-          - **Memory guard** - prevents small heaps from loading more chunks than
-            they can safely hold.
-          - **Chunk retention** - visible mode avoids repeated load/unload stutter.
+          - **Sodium integration** - caps Sodium's terrain search distance and
+            fog to the same radius without unloading chunks, extends its slider
+            to 64 and adds an FPSMaxx page to Sodium's Video Settings.
+          - **Hidden FpsMaxx preset** - drag Graphics Preset fully left to apply
+            the governor, projected entity culling, block-entity/particle
+            culling and the section budget with the low-end graphics reductions.
+          - **Low-end and potato presets** - one command for Fast graphics,
+            clouds off, reduced particles, render 16/simulation 8 (low-end) or
+            render 8/simulation 5 (potato), with matching cull thresholds.
+          - **Memory guard and chunk retention** - caps loaded chunks on small
+            heaps and avoids repeated load/unload stutter in visible mode.
+          - **Benchmark mode** - `/fpsmaxx benchmark [seconds]` measures real
+            frame intervals and reports average FPS, 1% low, p99 frame time,
+            worst frame, worst 1-second window, spike percentages, and the
+            radius/resolution ranges. The report includes governor state,
+            effective cull, section budget and mixin mode.
+
+          ### Measured on the fixed benchmark scene
+
+          Same world, camera and 24-chunk/1080p settings, 3 x 60 s per phase:
+
+          | Phase | Avg FPS | 1% low | p99 frame |
+          |---|---:|---:|---:|
+          | Mod off (measurement-only) | 73.5 | 46.3 | 21.6 ms |
+          | Mod on, governor off | 101.6 | 79.8 | 12.5 ms |
+          | Mod on, governor on | 108.4 | 85.9 | 11.6 ms |
+
+          Governor-off is the like-for-like comparison: **+38% average FPS and
+          +72% 1% low at the same 24 chunks and 100% resolution**. Full protocol,
+          per-run numbers and the Spark top-15 self-time profile:
+          https://github.com/Adaptablxus/fpsmaxxing/blob/main/BENCHMARK.md
 
           ### Loader notes
 

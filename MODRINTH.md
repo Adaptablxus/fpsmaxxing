@@ -9,19 +9,33 @@ integration.
 
 It is not a cheat and does not need to be installed on the server.
 
-## What's new in 1.5.7
+## What's new in 1.6.0
 
-- **Dynamic render resolution** - below-target FPS renders the 3D world at
-  50-100% of the window resolution and upscales it before the HUD is drawn.
-  Text, chat and menus stay sharp. The governor steps down while frames are
-  short and back up when there is headroom.
-- **`/fpsmaxx dynamicresolution <true/false>`** - toggle the resolution governor.
-- **`/fpsmaxx resolution <percent>`** - set the 50-100% floor and enable it.
-- **Renderer safety guard** - automatically disabled with Iris shader packs,
-  VulkanMod and Nvidium.
-- **Governor timer fix** - the evaluation gate reset its own timer every tick,
-  leaving the distance, culling and resolution governors idle. Adaptive
-  behavior now runs once per second as intended.
+- **Projected-screen entity culling** - entities are culled by their size in
+  screen pixels (bounding radius, distance, FOV, window height) instead of a
+  fixed block radius. Default 2.5 px; 3.5 px low-end, 5.0 px potato. A 20%
+  hysteresis band prevents flicker, and leashed, ridden, vehicle, glowing and
+  passenger entities are exempt.
+- **`/fpsmaxx entitypixels <0-64>`** and **`/fpsmaxx entityhysteresis <0-100>`** -
+  tune the threshold and hysteresis. Existing `entityCullDistance` configs are
+  migrated automatically; the old `/fpsmaxx entity` command is removed.
+- **Bounded top-k section budget** - an allocation-free max-heap keeps the
+  nearest dirty sections and re-queues the rest, so a large dirty set no longer
+  means sorting the whole list every frame.
+- **Startup mixin audit** - the log reports all 26 hooks, required/optional and
+  applied/missing, so conflicts are diagnosable.
+- **Measurement-only mode** - `-Dfpsmaxx.measurementOnly=true` disables every
+  optimization hook except the frame sampler for an honest same-jar baseline.
+- **1%-low governor fix** - growth now requires a healthy 1% low and average FPS
+  headroom, with a 5-second post-shrink settle. This fixes the radius collapse
+  to 4-6 chunks seen while the average was already above target.
+- **Measured results** - on the fixed 24-chunk benchmark scene: mod off
+  73.5 avg / 46.3 1% low, governor off 101.6 / 79.8, governor on 108.4 / 85.9.
+  Full protocol and Spark profile in `BENCHMARK.md`.
+
+Also in 1.5.7: dynamic render resolution, `/fpsmaxx dynamicresolution`,
+`/fpsmaxx resolution`, the Iris/VulkanMod/Nvidium safety guard and the governor
+timer fix.
 
 ## Also in 1.5.6
 
@@ -43,9 +57,9 @@ first-run detection, richer status output and the alt-tab frame fix.
 
 | Loader | Minecraft | Jar |
 |---|---|---|
-| Fabric | 26.3 | `FPSMaxx-1.5.7-fabric-mc26.3.jar` |
-| NeoForge | 26.3 | `FPSMaxx-1.5.7-neoforge-mc26.3.jar` |
-| Fabric | 26.2 | `FPSMaxx-1.4.2-mc26.2.jar` (governor timer fix) |
+| Fabric | 26.3 | `FPSMaxx-1.6.0-fabric-mc26.3.jar` |
+| NeoForge | 26.3 | `FPSMaxx-1.6.0-neoforge-mc26.3.jar` |
+| Fabric | 26.2 | `FPSMaxx-1.4.2-mc26.2.jar` (governor timer fix; 26.3-only 1%-low work is not backported) |
 
 Fabric users also need **Fabric API 0.165.0+26.3**. NeoForge users need
 **NeoForge 26.3.0.97+**. Both require **Java 25**. The Fabric jar also runs on
@@ -80,8 +94,8 @@ optimized. Use `/fpsmaxx aggressive` to force the full low-end profile.
   transparency, zero chunk fade, smaller cull distances, render 16, simulation 8,
   a 60 FPS target, a 60 FPS cap and a 64-section update budget.
 - **Potato preset** - `/fpsmaxx potato` goes further: render 8, simulation 5,
-  entity culling 24, block-entity culling 16, particle culling 8, particle cap
-  400 and a 24-section update budget.
+  entity culling 5.0 screen pixels, block-entity culling 16, particle culling 8,
+  particle cap 400 and a 24-section update budget.
 - **64-chunk render distance** - raises the vanilla slider maximum from 32 to 64.
 - **Configurable simulation distance** - 32 on normal PCs, 8 in low-end mode,
   5 in potato mode, memory-capped on small heaps.
@@ -100,8 +114,14 @@ optimized. Use `/fpsmaxx aggressive` to force the full low-end profile.
   potato defaults only on a fresh install.
 - **Adaptive particle budget** - distant particles are rejected and removed, and
   the live particle cap shrinks automatically when FPS falls.
-- **Chunk-update budgeting** - caps mesh rebuilds per frame and re-queues the
-  rest, smoothing stutter when many sections become dirty at once.
+- **Bounded top-k chunk-update budgeting** - keeps the nearest dirty sections
+  with an allocation-free max-heap and re-queues the rest, smoothing stutter
+  when many sections become dirty at once. Applies to the vanilla renderer;
+  Sodium uses its own build scheduler.
+- **Startup mixin audit** - reports every hook as required/optional and
+  applied/missing, making mod conflicts visible in the log.
+- **Measurement-only switch** - `-Dfpsmaxx.measurementOnly=true` disables all
+  optimization hooks except the frame sampler for honest A/B benchmarks.
 - **Sodium integration** - the same adaptive radius is applied to Sodium's
   terrain search distance and fog. Sodium's render-distance slider is extended to 64,
   and Sodium's Video Settings gets a searchable **FPSMaxx** page with an
@@ -111,7 +131,7 @@ optimized. Use `/fpsmaxx aggressive` to force the full low-end profile.
 - **Fresh & Smooth aware** - auto-detected visual-safe profile.
 - **VulkanMod fallback** - switches to a real-render-distance fallback when Sodium's
   culling hook is not available.
-- **Entity and block-entity culling** - distant entities and block entities are skipped.
+- **Projected-screen entity culling** - entities smaller than the pixel threshold are skipped, with hysteresis and gameplay exemptions; block entities beyond their distance are skipped too.
 - **Particle optimizer aware** - defers particle culling to AsyncParticles or
   Particle Core when either is installed.
 - **Memory guard** - 2 GB gets 32 chunks, 3 GB gets 48, 4 GB+ gets 64.
@@ -124,30 +144,37 @@ or mob-AI optimizer.
 
 - **Adaptive chunk-section culling** - chunks stay loaded, but only sections
   inside the affordable visible radius are submitted to the renderer.
-- **Adaptive entity and block-entity culling** - below-target FPS reduces the
-  entity and block-entity cull radii by up to 50%; they recover when the frame
-  rate does. This targets villages, farms and storage rooms without unloading
-  chunks or changing gameplay.
+- **Adaptive culling** - below-target FPS raises the projected entity pixel
+  threshold and shrinks block-entity distance by up to 50%; both recover when
+  the frame rate does. This targets villages, farms and storage rooms without
+  unloading chunks or changing gameplay.
 - **Sodium integration** - caps Sodium's terrain search distance and fog to the
   same radius, without unloading chunks.
-- **Entity and block-entity culling** - skips distant entities and block entities
-  before extraction and submission.
+- **Projected-screen entity culling** - computes each entity's size in pixels
+  from bounding radius, distance, FOV and window height, then skips entities
+  below the threshold before extraction. Hysteresis prevents flicker; leashed,
+  ridden, vehicle, glowing and passenger entities are exempt.
+- **Block-entity culling** - skips distant chests, signs, bells and campfires
+  before block-entity extraction.
 - **Particle culling and budgeting** - rejects distant particles before they enter
   the tick/render queues, removes particles that drift outside the radius, and
   caps live particles. The cap falls to 50% when FPS drops (75% on Fresh &
   Smooth), then recovers.
-- **Chunk-update budgeting** - schedules only the nearest dirty sections each
-  frame and re-queues the rest, smoothing the stutter caused by large mesh-rebuild
-  bursts. This applies to the vanilla chunk renderer; Sodium manages its own
-  chunk builds.
+- **Bounded top-k chunk-update budgeting** - keeps the nearest dirty sections
+  with an allocation-free max-heap and re-queues the rest, smoothing the stutter
+  caused by large mesh-rebuild bursts. This applies to the vanilla chunk
+  renderer; Sodium manages its own time/upload-budgeted chunk builds, so the
+  vanilla budget is inactive with Sodium.
 - **Adaptive simulation distance** - a second, slower lever for CPU-bound
   machines. In singleplayer, sustained low FPS lowers simulation distance within
   the configured floor; sustained headroom raises it back toward the requested
   value. It changes mob AI and ticking, so it is off in balanced mode.
 - **Benchmark mode** - samples every rendered frame and reports the average,
-  1% low, worst frame, worst 1-second window and spike percentages, plus the
-  radius range the governor actually used. The report is saved next to the
-  config for before/after comparisons.
+  1% low, p99 frame time, worst frame, worst 1-second window and spike
+  percentages, plus the radius/resolution range the governor actually used and
+  the mixin mode. The report is saved next to the config for before/after
+  comparisons. `BENCHMARK.md` documents the 3 x 60 s mod-off/governor-off/
+  governor-on protocol and the measured results.
 - **Hidden FpsMaxx preset** - combines the adaptive governor, all three cull
   distances, the particle budget and the chunk-update budget with the low-end
   graphics reductions, all from one graphics-preset position.
@@ -160,9 +187,9 @@ or mob-AI optimizer.
   transparency, zero chunk fade, no entity shadows/smooth lighting, biome blend 0,
   mipmaps 0, minimum anisotropic filtering, entity distance 0.5, render 16,
   simulation 8 and a 60 FPS cap.
-- **Potato preset** - adds render 8, simulation 5, entity culling 24,
-  block-entity culling 16, particle culling 8, particle cap 400 and a 24-section
-  update budget.
+- **Potato preset** - adds render 8, simulation 5, entity culling 5.0 screen
+  pixels, block-entity culling 16, particle culling 8, particle cap 400 and a
+  24-section update budget.
 - **Fog matching** - hides the edge of the reduced radius; this is visual, not a
   large FPS gain by itself.
 - **Memory guard** - prevents small heaps from loading more chunks than they can
@@ -174,12 +201,12 @@ Simulation distance 32 is CPU-heavy; `/fpsmaxx lowend` lowers it to 8 and
 `/fpsmaxx potato` to 5. The governor trades visible draw distance for frame rate
 while keeping the requested chunks loaded.
 
-## Install â€” Fabric
+## Install - Fabric
 
 1. Install **Fabric Loader 0.20.1+** for **Minecraft 26.3** with **Java 25**.
 2. Install **Fabric API 0.165.0+26.3**.
 3. Optional but recommended: install **Sodium 0.9.2+ for 26.3**.
-4. Put `FPSMaxx-1.5.7-fabric-mc26.3.jar` in your `mods` folder. Delete any older
+4. Put `FPSMaxx-1.6.0-fabric-mc26.3.jar` in your `mods` folder. Delete any older
    FPSMaxx jar first.
 5. Allocate **4 GB or more** of RAM for 64 chunks (6 GB recommended). A 2 GB
    low-end PC can still play with fewer chunks.
@@ -187,10 +214,10 @@ while keeping the requested chunks loaded.
    `/fpsmaxx potato`. Otherwise set **Render Distance** to 64; simulation
    distance is applied automatically.
 
-## Install â€” NeoForge
+## Install - NeoForge
 
 1. Install **NeoForge 26.3.0.97+** for **Minecraft 26.3** with **Java 25**.
-2. Put `FPSMaxx-1.5.7-neoforge-mc26.3.jar` in your `mods` folder. Fabric API is
+2. Put `FPSMaxx-1.6.0-neoforge-mc26.3.jar` in your `mods` folder. Fabric API is
    not needed on NeoForge.
 3. Optional but recommended: install **Sodium NeoForge 0.9.3-beta.1+ for 26.3**.
    Sodium NeoForge 0.9.2 has a broken `LevelExtractor` mixin on 26.3.
@@ -221,11 +248,12 @@ while keeping the requested chunks loaded.
 | `/fpsmaxx hardware` | Show detected GPU, tier, RAM, heap and CPU threads |
 | `/fpsmaxx target <30-1000>` | Set the FPS target |
 | `/fpsmaxx min <2-64>` | Set the minimum visible distance |
-| `/fpsmaxx entity <0-512>` | Entity cull distance |
+| `/fpsmaxx entitypixels <0-64>` | Cull entities smaller than this many screen pixels (0 = off) |
+| `/fpsmaxx entityhysteresis <0-100>` | Hysteresis band for re-showing a culled entity, in percent |
 | `/fpsmaxx blockentity <0-512>` | Block-entity cull distance |
 | `/fpsmaxx particles <0-512>` | Particle cull distance |
 | `/fpsmaxx maxparticles <0-20000>` | Live particle cap |
-| `/fpsmaxx sectionbudget <0-512>` | Max chunk-section rebuilds per frame (0 = vanilla) |
+| `/fpsmaxx sectionbudget <0-512>` | Max dirty vanilla chunk-section updates per frame (0 = vanilla; Sodium self-schedules) |
 | `/fpsmaxx dynamicresolution <true/false>` | Enable/disable dynamic world resolution |
 | `/fpsmaxx resolution <50-100>` | Set the lowest dynamic resolution and enable it |
 | `/fpsmaxx adaptive <true/false>` | Toggle the adaptive governor |
@@ -239,7 +267,8 @@ renderer, but chunks load/unload as it moves.
 
 - **Sodium** - Fabric 0.9.2+ for 26.3 and NeoForge 0.9.3-beta.1+ for 26.3;
   adaptive terrain radius, a 64-chunk slider, and an **FPSMaxx** page in
-  Sodium's Video Settings.
+  Sodium's Video Settings. Sodium uses its own chunk-build scheduler, so the
+  vanilla section budget is inactive; FPSMaxx says so in the log and status.
 - **Iris** - tested with Iris 1.11.2. FPSMaxx leaves shader fog alone, so the
   pack's atmosphere is preserved.
 - **Fresh & Smooth** - tested with the 26.3 release. Auto-detected; the FpsMaxx
@@ -268,14 +297,16 @@ If Sodium integration reports `no-hook` in `/fpsmaxx status`, use
   or `/fpsmaxx potato` (simulation 5) on weak hardware. In singleplayer those
   profiles can lower it further when FPS stays below target.
 - **Benchmark results are only comparable on the same route and settings.**
-  Run the same world/route twice; a fresh world is dominated by chunk
-  generation.
+  Use 3 x 60 s per phase on the same world/camera/resolution; a fresh world is
+  dominated by chunk generation. See `BENCHMARK.md` for the mod-off/governor-off/
+  governor-on protocol.
 - **The FpsMaxx, low-end and potato presets change vanilla graphics options.**
   They do not restore them; use Video Settings or `/fpsmaxx balanced` (which only
   resets FPSMaxx settings) if you want a different balance. The FpsMaxx preset
   leaves vanilla reporting `Custom` because the enum has no FpsMaxx value.
-- **A section budget can delay newly loaded chunks.** Lower it for smoother frame
-  times or set it to 0 for vanilla behavior.
+- **A section budget can delay newly loaded chunks on the vanilla renderer.**
+  Lower it for smoother frame times or set it to 0 for vanilla behavior. With
+  Sodium installed the vanilla budget is bypassed and Sodium's scheduler applies.
 - 64 chunks is roughly 18,000 loaded chunks on both client and integrated server;
   low-memory devices are capped by the memory guard.
 

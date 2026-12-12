@@ -5,11 +5,11 @@ issueTrackerURL = "https://github.com/Adaptablxus/fpsmaxxing/issues"
 
 [[mods]]
 modId = "fpsmaxx"
-version = "1.5.7"
+version = "1.6.0"
 displayName = "FPSMaxx"
 authors = "Rishit"
 description = '''
-Client-side NeoForge optimization for Minecraft 26.3: hidden FpsMaxx graphics preset, 64-chunk render distance, adaptive FPS/simulation/cull/resolution governors, /fpsmaxx benchmark with 1% lows, GPU-aware first-run profiles, low-end/potato profiles, entity/block-entity/particle culling, chunk budgeting, Fresh & Smooth support, and Sodium integration.
+Client-side NeoForge optimization for Minecraft 26.3: hidden FpsMaxx graphics preset, 64-chunk render distance, adaptive 1%-low FPS/simulation/cull/resolution governors, projected-screen entity culling, block-entity and particle culling, bounded top-k section budgeting, /fpsmaxx benchmark with 1% lows, startup mixin audit, measurement-only A/B mode, Fresh & Smooth support, and Sodium integration.
 '''
 
 [[mixins]]

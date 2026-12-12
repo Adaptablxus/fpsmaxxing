@@ -10,6 +10,8 @@ import net.minecraft.client.TextureFilteringMethod;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.server.level.ParticleStatus;
 
+import java.util.Locale;
+
 /**
  * One-shot presets. The mod-side presets only change FPSMaxx settings; the
  * low-end and potato presets also apply vanilla's Fast graphics profile and a
@@ -122,7 +124,7 @@ public final class FPSMaxxPresets {
 			+ " chunks, simulation " + simulationDistance
 			+ ", target " + config.targetFps + " FPS"
 			+ ", section budget " + config.sectionUpdateBudget
-			+ ", entity cull " + config.entityCullDistance
+			+ ", entity cull " + String.format(Locale.ROOT, "%.1f", config.entityCullScreenPixels) + " px"
 			+ ", particles " + (FPSMaxxCompat.ASYNC_PARTICLES
 				? "handled by AsyncParticles"
 				: config.particleCullDistance + " blocks / " + config.maxParticles + " cap")

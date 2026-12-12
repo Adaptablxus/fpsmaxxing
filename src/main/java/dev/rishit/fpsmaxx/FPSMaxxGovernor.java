@@ -72,6 +72,7 @@ public final class FPSMaxxGovernor {
 
 		if (level != lastLevel) {
 			lastLevel = level;
+			FPSMaxxMetrics.resetWindow();
 			requestedSimulationDistance = config.simulationDistance;
 			simulationDistance = applySimulationDistance(client, config);
 			lastSimEval = now;
@@ -145,7 +146,7 @@ public final class FPSMaxxGovernor {
 		}
 
 		int min = Math.min(config.minVisibleDistance, max);
-		int fps = client.getFps();
+		int fps = governorFps(client);
 		if (fps <= 0) {
 			return;
 		}
@@ -168,8 +169,8 @@ public final class FPSMaxxGovernor {
 			particleScale = 1.0F;
 		}
 
-		tickAdaptiveCulling(config, fps, target);
-		tickDynamicResolution(config, fps, target, now);
+		tickAdaptiveCulling(client, config, fps, target);
+		tickDynamicResolution(client, config, fps, target, now);
 
 		if (fps < target - 5) {
 			// Drop fast when below target. Compiling newly visible chunk meshes
@@ -180,10 +181,15 @@ public final class FPSMaxxGovernor {
 			}
 			next = Math.max(min, visibleDistance - drop);
 			rampCooldownUntil = now + RAMP_COOLDOWN_MS;
-			settleUntil = now + 3000L;
+			settleUntil = now + 5000L;
 			goodStreak = 0;
 		} else if (now >= rampCooldownUntil && visibleDistance < max) {
-			if (fps > target + 8) {
+			// The 1% low is the shrink signal, but it is a tail metric: a
+			// scene can have healthy lows and a much higher average. Grow back
+			// when the lows are at target and the average has real headroom,
+			// otherwise a brief stutter can leave the view permanently small.
+			int averageFps = Math.max(client.getFps(), fps);
+			if (fps >= target - 2 && averageFps > target + 10) {
 				goodStreak++;
 			} else {
 				goodStreak = 0;
@@ -192,7 +198,7 @@ public final class FPSMaxxGovernor {
 			// Require two consecutive good measurements. This stops the
 			// distance from flapping around a single lucky frame-rate sample.
 			if (goodStreak >= 2) {
-				int step = fps > target + 25 ? 3 : (fps > target + 15 ? 2 : 1);
+				int step = averageFps > target + 25 ? 3 : (averageFps > target + 15 ? 2 : 1);
 				next = Math.min(max, visibleDistance + step);
 				settleUntil = now + 2500L;
 				goodStreak = 0;
@@ -273,7 +279,7 @@ public final class FPSMaxxGovernor {
 		}
 		lastSimEval = now;
 
-		int fps = client.getFps();
+		int fps = governorFps(client);
 		if (fps <= 0) {
 			return;
 		}
@@ -314,7 +320,12 @@ public final class FPSMaxxGovernor {
 	 * deficit and restore them when the frame rate recovers. The configured
 	 * values remain the ceiling, so this never exceeds the player's settings.
 	 */
-	private static void tickAdaptiveCulling(FPSMaxxConfig config, int fps, int target) {
+	private static void tickAdaptiveCulling(
+		Minecraft client,
+		FPSMaxxConfig config,
+		int fps,
+		int target
+	) {
 		if (!config.adaptiveCulling) {
 			cullScale = 1.0F;
 			cullLowStreak = 0;
@@ -336,7 +347,7 @@ public final class FPSMaxxGovernor {
 					target
 				);
 			}
-		} else if (fps > target + 12) {
+		} else if (fps >= target - 2 && Math.max(client.getFps(), fps) > target + 10) {
 			cullLowStreak = 0;
 			cullHighStreak++;
 			if (cullHighStreak >= 4 && cullScale < 1.0F) {
@@ -355,7 +366,13 @@ public final class FPSMaxxGovernor {
 	 * back up when there is headroom. The cooldown stops it from chasing a
 	 * single slow frame, and the floor keeps text readable.
 	 */
-	private static void tickDynamicResolution(FPSMaxxConfig config, int fps, int target, long now) {
+	private static void tickDynamicResolution(
+		Minecraft client,
+		FPSMaxxConfig config,
+		int fps,
+		int target,
+		long now
+	) {
 		if (!config.dynamicResolution || !FPSMaxxDynamicResolution.supported()) {
 			resetResolution();
 			return;
@@ -384,7 +401,7 @@ public final class FPSMaxxGovernor {
 					target
 				);
 			}
-		} else if (fps > target + 12) {
+		} else if (fps >= target - 2 && Math.max(client.getFps(), fps) > target + 10) {
 			resolutionLowStreak = 0;
 			resolutionHighStreak++;
 			if (resolutionHighStreak >= 4 && resolutionScale < 1.0F) {
@@ -415,11 +432,11 @@ public final class FPSMaxxGovernor {
 		}
 		simulationDistance = distance;
 		FPSMaxxBootstrap.LOGGER.info(
-			"Adaptive simulation distance {} -> {} chunks ({}; FPS {}, target {})",
+			"Adaptive simulation distance {} -> {} chunks ({}; 1% low {}, target {})",
 			previous,
 			distance,
 			reason,
-			client.getFps(),
+			governorFps(client),
 			target
 		);
 	}
@@ -565,13 +582,18 @@ public final class FPSMaxxGovernor {
 		return cullScale;
 	}
 
-	public static int effectiveEntityCullDistance() {
+	/**
+	 * Projected-size threshold in screen pixels. Adaptive culling makes the
+	 * threshold more aggressive by dividing by the cull scale (0.5 gives a
+	 * 2x threshold), rather than shrinking a block distance.
+	 */
+	public static double effectiveEntityCullPixels() {
 		FPSMaxxConfig config = FPSMaxxConfig.get();
-		if (config.entityCullDistance <= 0) {
-			return 0;
+		if (config.entityCullScreenPixels <= 0.0D) {
+			return 0.0D;
 		}
 		float scale = config.adaptiveCulling ? cullScale : 1.0F;
-		return Math.max(16, Math.round(config.entityCullDistance * scale));
+		return Math.min(64.0D, config.entityCullScreenPixels / Math.max(0.1F, scale));
 	}
 
 	public static int effectiveBlockEntityCullDistance() {
@@ -600,14 +622,28 @@ public final class FPSMaxxGovernor {
 		}
 
 		Minecraft client = Minecraft.getInstance();
-		if (client.level == null || client.player == null || client.getFps() <= 0) {
+		int fps = governorFps(client);
+		if (client.level == null || client.player == null || fps <= 0) {
 			return budget;
 		}
 
-		if (client.getFps() < effectiveTargetFps(client, config) - 10) {
+		if (fps < effectiveTargetFps(client, config) - 10) {
 			return Math.max(1, budget / 2);
 		}
 		return budget;
+	}
+
+	/**
+	 * The governor reacts to the 1% low rather than the smoothed average. A
+	 * good average with regular 100 ms spikes is what the player actually feels,
+	 * and the average hides those spikes.
+	 *
+	 * @return 1% low FPS, or the vanilla smoothed FPS while the metric is warming
+	 *         up or no world is loaded.
+	 */
+	public static int governorFps(Minecraft client) {
+		int low = FPSMaxxMetrics.onePercentLowFps();
+		return low > 0 ? low : client.getFps();
 	}
 
 	/**
@@ -710,6 +746,9 @@ public final class FPSMaxxGovernor {
 				: "")
 			+ (config.adaptiveCulling ? " | cull " + Math.round(cullScale * 100.0F) + "%" : "")
 			+ " | current " + client.getFps() + " FPS"
+			+ " | 1% low " + (FPSMaxxMetrics.onePercentLowFps() > 0
+				? FPSMaxxMetrics.onePercentLowFps() + " FPS"
+				: "--")
 			+ (benchmark != null ? " | " + benchmark : "");
 	}
 }

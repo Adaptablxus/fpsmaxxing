@@ -1,6 +1,7 @@
 package dev.rishit.fpsmaxx;
 
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import dev.rishit.fpsmaxx.compat.FPSMaxxCompat;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -10,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * In-game tuning without editing the JSON file by hand.
@@ -165,16 +167,38 @@ public final class FPSMaxxCommands {
 					}
 					return 1;
 				}))
-				.then(ClientCommands.literal("entity")
-					.then(ClientCommands.argument("blocks", IntegerArgumentType.integer(0, 512)).executes(ctx -> {
+				.then(ClientCommands.literal("entitypixels")
+					.then(ClientCommands.argument("pixels", DoubleArgumentType.doubleArg(0.0D, 64.0D)).executes(ctx -> {
 						FPSMaxxConfig config = FPSMaxxConfig.get();
-						config.entityCullDistance = IntegerArgumentType.getInteger(ctx, "blocks");
+						config.entityCullScreenPixels = DoubleArgumentType.getDouble(ctx, "pixels");
+						config.sanitize();
 						config.save();
 						ctx.getSource().sendFeedback(Component.literal(
-							"FPSMaxx entity cull distance set to " + config.entityCullDistance + " blocks (0 = off)"
+							"FPSMaxx entity cull threshold set to "
+								+ String.format(Locale.ROOT, "%.1f", config.entityCullScreenPixels)
+								+ " px (0 = off)"
 						).withStyle(ChatFormatting.GREEN));
 						return 1;
 					})))
+				.then(ClientCommands.literal("entityhysteresis")
+					.then(ClientCommands.argument("percent", DoubleArgumentType.doubleArg(0.0D, 100.0D)).executes(ctx -> {
+						FPSMaxxConfig config = FPSMaxxConfig.get();
+						config.entityCullHysteresis = DoubleArgumentType.getDouble(ctx, "percent") / 100.0D;
+						config.sanitize();
+						config.save();
+						ctx.getSource().sendFeedback(Component.literal(
+							"FPSMaxx entity cull hysteresis set to "
+								+ Math.round(config.entityCullHysteresis * 100.0D) + "%"
+						).withStyle(ChatFormatting.GREEN));
+						return 1;
+					})))
+				.then(ClientCommands.literal("entity").executes(ctx -> {
+					ctx.getSource().sendFeedback(Component.literal(
+						"Entity culling is screen-size based now. Use /fpsmaxx entitypixels <0-64> "
+							+ "(default 2.5 px) or /fpsmaxx entityhysteresis <0-100>."
+					).withStyle(ChatFormatting.YELLOW));
+					return 1;
+				}))
 				.then(ClientCommands.literal("blockentity")
 					.then(ClientCommands.argument("blocks", IntegerArgumentType.integer(0, 512)).executes(ctx -> {
 						FPSMaxxConfig config = FPSMaxxConfig.get();

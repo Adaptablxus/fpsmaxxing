@@ -30,11 +30,14 @@ public final class FPSMaxxMetrics {
 	private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
 	private static final long[] frames = new long[FRAME_WINDOW];
+	private static final long[] lowScratch = new long[FRAME_WINDOW];
 	private static int frameIndex;
 	private static int frameCount;
 	private static long lastFrameNanos;
 	private static long lastRecordedFrameNs;
 	private static boolean firstFrameLogged;
+	private static double onePercentLowFrameMs = -1.0D;
+	private static long lastLowUpdateMs;
 
 	private static boolean benchmarkRunning;
 	private static long benchmarkWarmupUntil;
@@ -45,6 +48,8 @@ public final class FPSMaxxMetrics {
 	private static final int[] benchmarkSecondFps = new int[BENCH_MAX_SAMPLES];
 	private static final int[] benchmarkVisible = new int[BENCH_MAX_SAMPLES];
 	private static final int[] benchmarkSimulation = new int[BENCH_MAX_SAMPLES];
+	private static final int[] benchmarkResolution = new int[BENCH_MAX_SAMPLES];
+	private static final int[] benchmarkCullPixelsTenths = new int[BENCH_MAX_SAMPLES];
 	private static int benchmarkSampleCount;
 	private static long lastBenchmarkSampleMs;
 
@@ -98,11 +103,13 @@ public final class FPSMaxxMetrics {
 
 	/** Called once per client tick. */
 	public static void tick(Minecraft client) {
+		long now = Util.getMillis();
+		updateLowMetric(now);
+
 		if (!benchmarkRunning) {
 			return;
 		}
 
-		long now = Util.getMillis();
 		if (client.level == null || client.player == null) {
 			finishBenchmark(client, "FPSMaxx benchmark cancelled: you left the world.");
 			return;
@@ -121,6 +128,12 @@ public final class FPSMaxxMetrics {
 				}
 				benchmarkVisible[benchmarkSampleCount] = Math.max(0, visible);
 				benchmarkSimulation[benchmarkSampleCount] = client.options.simulationDistance().get();
+				benchmarkResolution[benchmarkSampleCount] = Math.round(
+					FPSMaxxDynamicResolution.scale() * 100.0F
+				);
+				benchmarkCullPixelsTenths[benchmarkSampleCount] = (int) Math.round(
+					FPSMaxxGovernor.effectiveEntityCullPixels() * 10.0D
+				);
 				benchmarkSampleCount++;
 			}
 		}
@@ -190,6 +203,8 @@ public final class FPSMaxxMetrics {
 		int[] sampleSecondFps = Arrays.copyOf(benchmarkSecondFps, benchmarkSampleCount);
 		int[] sampleVisible = Arrays.copyOf(benchmarkVisible, benchmarkSampleCount);
 		int[] sampleSimulation = Arrays.copyOf(benchmarkSimulation, benchmarkSampleCount);
+		int[] sampleResolution = Arrays.copyOf(benchmarkResolution, benchmarkSampleCount);
+		int[] sampleCullPixels = Arrays.copyOf(benchmarkCullPixelsTenths, benchmarkSampleCount);
 		benchmarkFrames = new long[0];
 		benchmarkFrameCount = 0;
 		benchmarkSampleCount = 0;
@@ -260,8 +275,33 @@ public final class FPSMaxxMetrics {
 			}
 		}
 
+		int resolutionMin = Integer.MAX_VALUE;
+		int resolutionMax = 0;
+		long resolutionSum = 0L;
+		int resolutionCount = 0;
+		int cullMin = Integer.MAX_VALUE;
+		int cullMax = 0;
+		long cullSum = 0L;
+		int cullCount = 0;
+		for (int i = 0; i < sampleSecondFps.length; i++) {
+			if (sampleResolution[i] > 0) {
+				resolutionMin = Math.min(resolutionMin, sampleResolution[i]);
+				resolutionMax = Math.max(resolutionMax, sampleResolution[i]);
+				resolutionSum += sampleResolution[i];
+				resolutionCount++;
+			}
+			if (sampleCullPixels[i] > 0) {
+				cullMin = Math.min(cullMin, sampleCullPixels[i]);
+				cullMax = Math.max(cullMax, sampleCullPixels[i]);
+				cullSum += sampleCullPixels[i];
+				cullCount++;
+			}
+		}
+
 		String visibleRange = range(visibleMin, visibleMax, visibleSum, visibleCount);
 		String simulationRange = range(simulationMin, simulationMax, simulationSum, simulationCount);
+		String resolutionRange = countRange(resolutionMin, resolutionMax, resolutionSum, resolutionCount, "%");
+		String cullRange = countRange(cullMin, cullMax, cullSum, cullCount, " px", 10.0D);
 		String worstSecondText = worstSecond == Integer.MAX_VALUE ? "n/a" : worstSecond + " FPS";
 		FPSMaxxConfig config = FPSMaxxConfig.get();
 
@@ -286,11 +326,36 @@ public final class FPSMaxxMetrics {
 		report.append(String.format(Locale.ROOT, "Frames over 50 ms: %.1f%%%n", over50Percent));
 		report.append("Visible radius: ").append(visibleRange).append('\n');
 		report.append("Simulation distance: ").append(simulationRange).append('\n');
+		report.append("Dynamic resolution: ").append(resolutionRange).append('\n');
+		report.append("Effective entity cull: ").append(cullRange).append('\n');
 		report.append("Target: ").append(config.targetFps)
 			.append(" FPS | mode ").append(FPSMaxxGovernor.effectiveMode())
 			.append(" | adaptive simulation ").append(config.adaptiveSimulation ? "on" : "off")
 			.append(" | render request ").append(config.initialVisibleDistance)
 			.append(" | simulation request ").append(config.simulationDistance)
+			.append('\n');
+		report.append("Governor: adaptive ").append(config.adaptiveEnabled ? "ON" : "OFF")
+			.append(" | dynamic resolution ").append(config.dynamicResolution ? "ON" : "OFF")
+			.append(" (").append(Math.round(FPSMaxxDynamicResolution.scale() * 100.0F)).append("%)")
+			.append(" | adaptive culling ").append(config.adaptiveCulling ? "ON" : "OFF")
+			.append('\n');
+		report.append(String.format(
+			Locale.ROOT,
+			"Culling: entity %.1f px (hysteresis %.0f%%) | block entities %d blocks | particles %d blocks (cap %d)%n",
+			config.entityCullScreenPixels,
+			config.entityCullHysteresis * 100.0D,
+			config.blockEntityCullDistance,
+			config.particleCullDistance,
+			config.maxParticles
+		));
+		report.append("Section update budget: ").append(config.sectionUpdateBudget)
+			.append(" sections/frame | simulation forced ")
+			.append(config.forceSimulationDistance ? "ON" : "OFF")
+			.append('\n');
+		report.append("Mixin mode: ")
+			.append(dev.rishit.fpsmaxx.mixin.FPSMaxxMixinPlugin.isMeasurementOnly()
+				? "measurement-only (optimization hooks disabled)"
+				: "full")
 			.append('\n');
 
 		Path reportPath = null;
@@ -349,11 +414,86 @@ public final class FPSMaxxMetrics {
 		}
 	}
 
+	/**
+	 * Recomputes the rolling p99 frame time once per second. The scratch array
+	 * is reused, so this does not allocate after class initialisation.
+	 */
+	private static void updateLowMetric(long now) {
+		if (now - lastLowUpdateMs < 1000L) {
+			return;
+		}
+		lastLowUpdateMs = now;
+
+		if (frameCount < 30) {
+			onePercentLowFrameMs = -1.0D;
+			return;
+		}
+
+		System.arraycopy(frames, 0, lowScratch, 0, frameCount);
+		Arrays.sort(lowScratch, 0, frameCount);
+		int index = (int) Math.min(
+			frameCount - 1,
+			Math.ceil(frameCount * 0.99D) - 1.0D
+		);
+		onePercentLowFrameMs = lowScratch[index] / 1_000_000.0D;
+	}
+
+	/**
+	 * @return rolling 1% low FPS, or -1 while the window is warming up.
+	 */
+	public static int onePercentLowFps() {
+		if (onePercentLowFrameMs <= 0.0D) {
+			return -1;
+		}
+		return (int) Math.round(1000.0D / onePercentLowFrameMs);
+	}
+
+	/** @return rolling p99 frame time in milliseconds, or -1 while warming up. */
+	public static double onePercentLowFrameMs() {
+		return onePercentLowFrameMs;
+	}
+
+	/** Clear the rolling window when the player changes world. */
+	public static void resetWindow() {
+		frameIndex = 0;
+		frameCount = 0;
+		lastFrameNanos = 0L;
+		lastRecordedFrameNs = 0L;
+		onePercentLowFrameMs = -1.0D;
+		lastLowUpdateMs = 0L;
+	}
+
 	private static String range(int min, int max, long sum, int count) {
 		if (count == 0 || min == Integer.MAX_VALUE) {
 			return "n/a";
 		}
 		return String.format(Locale.ROOT, "%d-%d chunks (avg %.1f)", min, max, sum / (double) count);
+	}
+
+	private static String countRange(int min, int max, long sum, int count, String suffix) {
+		return countRange(min, max, sum, count, suffix, 1.0D);
+	}
+
+	private static String countRange(
+		int min,
+		int max,
+		long sum,
+		int count,
+		String suffix,
+		double divisor
+	) {
+		if (count == 0 || min == Integer.MAX_VALUE) {
+			return "n/a";
+		}
+		return String.format(
+			Locale.ROOT,
+			"%.1f-%.1f%s (avg %.1f%s)",
+			min / divisor,
+			max / divisor,
+			suffix,
+			sum / (double) count / divisor,
+			suffix
+		);
 	}
 
 	/** Short rolling-window summary for {@code /fpsmaxx status}. */

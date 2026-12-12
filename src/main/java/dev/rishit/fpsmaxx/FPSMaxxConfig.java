@@ -111,8 +111,18 @@ public final class FPSMaxxConfig {
 	 */
 	public boolean matchFogToVisibleDistance = true;
 
-	/** Entities farther away than this (in blocks) are not rendered. 0 = off. */
-	public int entityCullDistance = 96;
+	/**
+	 * Entities whose projected screen size is smaller than this many pixels are
+	 * not rendered. 0 = off. This replaces the old fixed-distance entity cull;
+	 * a distance-based cap is still applied by the governor's visible radius.
+	 */
+	public double entityCullScreenPixels = 2.5D;
+
+	/**
+	 * Extra percentage of the threshold an already-culled entity must grow past
+	 * before it is rendered again. 0.2 = 20% hysteresis.
+	 */
+	public double entityCullHysteresis = 0.2D;
 
 	/** Block entities farther away than this (in blocks) are not rendered. 0 = off. */
 	public int blockEntityCullDistance = 96;
@@ -182,6 +192,20 @@ public final class FPSMaxxConfig {
 					if (!object.has("dynamicResolution") && loaded.lowEndMode) {
 						loaded.dynamicResolution = true;
 					}
+					// 1.6.0 replaces the fixed-distance entity cull with
+					// screen-size culling. Map the old profile intent to a
+					// pixel threshold so existing configs keep roughly the
+					// same aggressiveness.
+					if (!object.has("entityCullScreenPixels") && object.has("entityCullDistance")) {
+						int oldDistance = object.get("entityCullDistance").getAsInt();
+						loaded.entityCullScreenPixels = oldDistance <= 0
+							? 0.0D
+							: oldDistance <= 24
+								? FPSMaxxConstants.POTATO_ENTITY_CULL_PIXELS
+								: oldDistance <= 48
+									? FPSMaxxConstants.LOW_END_ENTITY_CULL_PIXELS
+									: FPSMaxxConstants.BALANCED_ENTITY_CULL_PIXELS;
+					}
 				}
 			} catch (IOException | JsonSyntaxException | IllegalStateException e) {
 				LOGGER.warn("Could not read {}, using defaults", path, e);
@@ -230,7 +254,8 @@ public final class FPSMaxxConfig {
 		sodiumIntegration = true;
 		sodiumConfigOverlay = true;
 		matchFogToVisibleDistance = true;
-		entityCullDistance = FPSMaxxConstants.LOW_END_ENTITY_CULL_DISTANCE;
+		entityCullScreenPixels = FPSMaxxConstants.LOW_END_ENTITY_CULL_PIXELS;
+		entityCullHysteresis = 0.2D;
 		blockEntityCullDistance = FPSMaxxConstants.LOW_END_BLOCK_ENTITY_CULL_DISTANCE;
 		particleCullDistance = FPSMaxxConstants.LOW_END_PARTICLE_CULL_DISTANCE;
 		maxParticles = FPSMaxxConstants.LOW_END_MAX_PARTICLES;
@@ -257,7 +282,8 @@ public final class FPSMaxxConfig {
 		sodiumIntegration = true;
 		sodiumConfigOverlay = true;
 		matchFogToVisibleDistance = true;
-		entityCullDistance = FPSMaxxConstants.POTATO_ENTITY_CULL_DISTANCE;
+		entityCullScreenPixels = FPSMaxxConstants.POTATO_ENTITY_CULL_PIXELS;
+		entityCullHysteresis = 0.2D;
 		blockEntityCullDistance = FPSMaxxConstants.POTATO_BLOCK_ENTITY_CULL_DISTANCE;
 		particleCullDistance = FPSMaxxConstants.POTATO_PARTICLE_CULL_DISTANCE;
 		maxParticles = FPSMaxxConstants.POTATO_MAX_PARTICLES;
@@ -290,7 +316,8 @@ public final class FPSMaxxConfig {
 		// Iris shader packs own the fog; matching the visible radius to vanilla
 		// fog would fight the pack's atmospheric look.
 		matchFogToVisibleDistance = false;
-		entityCullDistance = FPSMaxxConstants.FRESH_SMOOTH_ENTITY_CULL_DISTANCE;
+		entityCullScreenPixels = FPSMaxxConstants.FRESH_SMOOTH_ENTITY_CULL_PIXELS;
+		entityCullHysteresis = 0.2D;
 		blockEntityCullDistance = FPSMaxxConstants.FRESH_SMOOTH_BLOCK_ENTITY_CULL_DISTANCE;
 		particleCullDistance = FPSMaxxConstants.FRESH_SMOOTH_PARTICLE_CULL_DISTANCE;
 		maxParticles = FPSMaxxConstants.FRESH_SMOOTH_MAX_PARTICLES;
@@ -318,7 +345,8 @@ public final class FPSMaxxConfig {
 		sodiumIntegration = true;
 		sodiumConfigOverlay = true;
 		matchFogToVisibleDistance = true;
-		entityCullDistance = FPSMaxxConstants.BALANCED_ENTITY_CULL_DISTANCE;
+		entityCullScreenPixels = FPSMaxxConstants.BALANCED_ENTITY_CULL_PIXELS;
+		entityCullHysteresis = 0.2D;
 		blockEntityCullDistance = FPSMaxxConstants.BALANCED_BLOCK_ENTITY_CULL_DISTANCE;
 		particleCullDistance = FPSMaxxConstants.BALANCED_PARTICLE_CULL_DISTANCE;
 		maxParticles = FPSMaxxConstants.BALANCED_MAX_PARTICLES;
@@ -354,7 +382,8 @@ public final class FPSMaxxConfig {
 		} else {
 			adaptiveMode = adaptiveMode.toLowerCase(Locale.ROOT);
 		}
-		entityCullDistance = clamp(entityCullDistance, 0, 512);
+		entityCullScreenPixels = clamp(entityCullScreenPixels, 0.0D, 64.0D);
+		entityCullHysteresis = clamp(entityCullHysteresis, 0.0D, 1.0D);
 		blockEntityCullDistance = clamp(blockEntityCullDistance, 0, 512);
 		particleCullDistance = clamp(particleCullDistance, 0, 512);
 		maxParticles = maxParticles == 0 ? 0 : clamp(maxParticles, 100, 20000);
@@ -373,6 +402,10 @@ public final class FPSMaxxConfig {
 	}
 
 	private static int clamp(int value, int min, int max) {
+		return Math.max(min, Math.min(max, value));
+	}
+
+	private static double clamp(double value, double min, double max) {
 		return Math.max(min, Math.min(max, value));
 	}
 }

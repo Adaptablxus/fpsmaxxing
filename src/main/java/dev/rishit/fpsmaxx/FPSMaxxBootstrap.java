@@ -36,13 +36,13 @@ public final class FPSMaxxBootstrap {
 			FPSMaxxConfig.get().adaptiveEnabled
 		);
 		LOGGER.info(
-			"FPSMaxx low-end mode {}: target {} FPS, particle cull {} blocks, particle cap {} (adaptive {}), entity cull {} blocks, block-entity cull {} blocks, section budget {}, adaptive culling {}",
+			"FPSMaxx low-end mode {}: target {} FPS, particle cull {} blocks, particle cap {} (adaptive {}), entity cull {} px, block-entity cull {} blocks, section budget {}, adaptive culling {}",
 			FPSMaxxConfig.get().lowEndMode ? "ON" : "OFF",
 			FPSMaxxConfig.get().targetFps,
 			FPSMaxxConfig.get().particleCullDistance,
 			FPSMaxxConfig.get().maxParticles,
 			FPSMaxxConfig.get().adaptiveParticles,
-			FPSMaxxConfig.get().entityCullDistance,
+			FPSMaxxConfig.get().entityCullScreenPixels,
 			FPSMaxxConfig.get().blockEntityCullDistance,
 			FPSMaxxConfig.get().sectionUpdateBudget,
 			FPSMaxxConfig.get().adaptiveCulling
@@ -74,6 +74,12 @@ public final class FPSMaxxBootstrap {
 			FPSMaxxConfig.get().dynamicResolutionMinPercent,
 			FPSMaxxDynamicResolution.supported()
 		);
+		if (FPSMaxxCompat.SODIUM && FPSMaxxConfig.get().sectionUpdateBudget > 0) {
+			LOGGER.info(
+				"FPSMaxx section budget {} applies to the vanilla dirty-section list; Sodium schedules its own chunk builds, so the budget is inactive with Sodium",
+				FPSMaxxConfig.get().sectionUpdateBudget
+			);
+		}
 		if (FPSMaxxCompat.FRESH_AND_SMOOTH) {
 			LOGGER.info(
 				"FPSMaxx: Fresh & Smooth detected; visual-safe profile {} (shaders, particles and animations preserved)",
@@ -86,6 +92,7 @@ public final class FPSMaxxBootstrap {
 		LOGGER.info(
 			"FPSMaxx metrics: /fpsmaxx benchmark [5-120] records average FPS, 1% low, frame times, visible radius and simulation distance"
 		);
+		FPSMaxxMixinAudit.log();
 	}
 
 	public static void onClientTick(Minecraft client, KeyMapping toggleKey) {

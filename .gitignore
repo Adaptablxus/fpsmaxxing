@@ -51,3 +51,6 @@ version-response.json
 # modrinth version scratch
 version-*.json
 version-*-response.json
+
+# python
+__pycache__/

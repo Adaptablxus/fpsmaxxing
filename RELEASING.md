@@ -99,8 +99,10 @@ the Modrinth token or any API response scratch files.
 - `1.5.0` added Fabric and NeoForge builds for Minecraft 26.3 from a shared core, with Sodium integration on both loaders.
 - `1.5.5` added adaptive simulation distance for the low-end/potato profiles, `/fpsmaxx benchmark` with 1% lows and frame-time spikes, GPU-aware first-run detection, richer status output, and the alt-tab governor fix.
 - `1.5.6` added adaptive entity/block-entity culling, `/fpsmaxx performance`, `/fpsmaxx adaptiveculling`, an integrated-GPU potato first run, and potato-profile persistence across restarts.
-- `1.5.7` is the current release. It adds dynamic world resolution with `/fpsmaxx dynamicresolution` and `/fpsmaxx resolution`, a native-resolution HUD, and a renderer safety guard for Iris shaders, VulkanMod and Nvidium.
-- The old 1.1.0 label and the old 1.2.0 release are retired. The current `1.5.7` tag points to this source release.
+- `1.5.7` added dynamic world resolution with `/fpsmaxx dynamicresolution` and `/fpsmaxx resolution`, a native-resolution HUD, and a renderer safety guard for Iris shaders, VulkanMod and Nvidium.
+- `1.6.0` is the current release. It adds projected-screen entity culling (`/fpsmaxx entitypixels`, `/fpsmaxx entityhysteresis`), a bounded top-k section budget, the startup mixin audit, measurement-only benchmarking, and the 1%-low governor growth fix. The fixed-scene benchmark results are in `BENCHMARK.md`.
+- The 26.2 line stays at `1.4.2`: its governor evaluates the smoothed FPS, so it never had the 1%-low over-shrink bug. The 1.6.0 pixel culling and audit are 26.3-only. No 1.4.3 is needed.
+- The old 1.1.0 label and the old 1.2.0 release are retired. The current `1.6.0` tag points to this source release.
 
 ## Notes
 

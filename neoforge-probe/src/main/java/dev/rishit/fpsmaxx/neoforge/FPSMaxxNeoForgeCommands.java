@@ -2,6 +2,7 @@ package dev.rishit.fpsmaxx.neoforge;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import dev.rishit.fpsmaxx.FPSMaxxConfig;
 import dev.rishit.fpsmaxx.FPSMaxxConstants;
@@ -17,6 +18,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+
+import java.util.Locale;
 
 import java.util.List;
 
@@ -162,15 +165,32 @@ public final class FPSMaxxNeoForgeCommands {
 					}
 					return 1;
 				}))
-				.then(Commands.literal("entity")
-					.then(Commands.argument("blocks", IntegerArgumentType.integer(0, 512)).executes(ctx -> {
+				.then(Commands.literal("entitypixels")
+					.then(Commands.argument("pixels", DoubleArgumentType.doubleArg(0.0D, 64.0D)).executes(ctx -> {
 						FPSMaxxConfig config = FPSMaxxConfig.get();
-						config.entityCullDistance = IntegerArgumentType.getInteger(ctx, "blocks");
+						config.entityCullScreenPixels = DoubleArgumentType.getDouble(ctx, "pixels");
+						config.sanitize();
 						config.save();
-						feedback(ctx.getSource(), "FPSMaxx entity cull distance set to "
-							+ config.entityCullDistance + " blocks (0 = off)");
+						feedback(ctx.getSource(), "FPSMaxx entity cull threshold set to "
+							+ String.format(Locale.ROOT, "%.1f", config.entityCullScreenPixels)
+							+ " px (0 = off)");
 						return 1;
 					})))
+				.then(Commands.literal("entityhysteresis")
+					.then(Commands.argument("percent", DoubleArgumentType.doubleArg(0.0D, 100.0D)).executes(ctx -> {
+						FPSMaxxConfig config = FPSMaxxConfig.get();
+						config.entityCullHysteresis = DoubleArgumentType.getDouble(ctx, "percent") / 100.0D;
+						config.sanitize();
+						config.save();
+						feedback(ctx.getSource(), "FPSMaxx entity cull hysteresis set to "
+							+ Math.round(config.entityCullHysteresis * 100.0D) + "%");
+						return 1;
+					})))
+				.then(Commands.literal("entity").executes(ctx -> {
+					feedback(ctx.getSource(), "Entity culling is screen-size based now. Use /fpsmaxx entitypixels <0-64> "
+						+ "(default 2.5 px) or /fpsmaxx entityhysteresis <0-100>.");
+					return 1;
+				}))
 				.then(Commands.literal("blockentity")
 					.then(Commands.argument("blocks", IntegerArgumentType.integer(0, 512)).executes(ctx -> {
 						FPSMaxxConfig config = FPSMaxxConfig.get();
