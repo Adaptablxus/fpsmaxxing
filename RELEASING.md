@@ -77,7 +77,7 @@ secret.
 
 To publish an existing GitHub release without rebuilding, run the **Publish to
 Modrinth** workflow from the Actions tab and enter the version (for example
-`1.5.7`). It downloads the release assets and runs the same script. The workflow
+`1.6.0`). It downloads the release assets and runs the same script. The workflow
 also accepts a `modrinth-v<version>` tag.
 
 If uploading manually, create two versions:
