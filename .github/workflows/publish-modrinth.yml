@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to publish (for example 1.5.7)"
+        description: "Version to publish (for example 1.6.0)"
         required: true
-        default: "1.5.7"
+        default: "1.6.0"
   push:
     tags:
       - "modrinth-v*"

@@ -9,7 +9,9 @@ same jars are uploaded to Modrinth.
    - `neoforge-probe/gradle.properties` (`mod_version=`)
    - `neoforge-probe/src/main/resources/META-INF/neoforge.mods.toml`
 2. Update the versioned jar names in `README.md`, `MODRINTH.md`, and the
-   compatibility notes.
+   compatibility notes. Add `modrinth-changelogs/<version>.md` with a
+   **How it optimizes** section; the release workflow uploads that file as
+   the Modrinth version changelog.
 3. Build and copy the artifacts:
 
    ```powershell
@@ -58,10 +60,12 @@ Project: <https://modrinth.com/mod/fpsmaxx>
 Project ID: `kA3JYFQu`
 
 Use `MODRINTH.md` as the project body and `modrinth-icon.png` as the icon. The
-release workflow uploads both jars automatically. To update the live project
-summary and body, run the **Update Modrinth metadata** workflow from the Actions
-tab; it uses `scripts/update-modrinth-metadata.sh` and the same `MODRINTH_TOKEN`
-secret.
+release workflow uploads both jars automatically. Each version's changelog comes
+from `modrinth-changelogs/<version>.md`; `scripts/publish-modrinth.sh` refuses to
+upload if the file is missing or lacks a **How it optimizes** section. To update
+the live project summary and body, run the **Update Modrinth metadata** workflow
+from the Actions tab; it uses `scripts/update-modrinth-metadata.sh` and the same
+`MODRINTH_TOKEN` secret.
 
 To publish an existing GitHub release without rebuilding, run the **Publish to
 Modrinth** workflow from the Actions tab and enter the version (for example
