@@ -28,6 +28,11 @@ same jars are uploaded to Modrinth.
    Keep the matching `fabric-api-<version>+26.3.jar` in `dist/mods/` for offline
    installs. NeoForge does not need Fabric API.
 
+   After the GitHub release finishes, download both release assets and replace
+   the root and `dist/mods/` copies. The CI-built assets are canonical and match
+   the attached `SHA256SUMS.txt`; a Windows Gradle build can differ only in
+   text-entry line endings.
+
 4. Move the previous release jars from `dist/mods/` into `dist/versions/`,
    remove the previous root convenience jars, and update
    `dist/versions/README.md`.
